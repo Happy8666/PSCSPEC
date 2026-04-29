@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>SpecMatch — сверка спецификаций</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">📋 SpecMatch</div>
+    <nav>
+      <button class="tab" data-view="new">Сверка с ПСЦ</button>
+      <button class="tab active" data-view="history-only">Проверка мин. цен</button>
+      <button class="tab" data-view="advanced-parse">Умный парсер PDF</button>
+      <button class="tab" data-view="manual">Ручная сверка</button>
+      <button class="tab" data-view="history">История</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section id="view-new" class="view active">
+      <div class="card">
+        <!-- Шаг 1: Загрузка -->
+        <div id="new-upload-area">
+          <h2>Загрузка файлов</h2>
+          <div class="drop-zone" id="drop-zone">
+            <div class="drop-icon">📄</div>
+            <p>Перетащите сюда PDF-файлы</p>
+            <p class="hint">или нажмите для выбора</p>
+          </div>
+          <input type="file" id="file-input" multiple accept=".pdf,.xlsx,.xls" hidden>
+          <div id="file-list"></div>
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btn-parse-new" disabled>
+              📖 Распознать и проверить
+            </button>
+          </div>
+          <p class="hint" style="margin-top:8px">Нужно: 1 спецификация + 1 или более ПСЦ</p>
+        </div>
+
+        <!-- Шаг 2: Редактирование -->
+        <div id="new-edit-area" style="display:none">
+          <h3>Распознанные позиции — проверьте и исправьте</h3>
+
+          <!-- Липкие кнопки сверху -->
+          <div class="sticky-actions">
+            <button type="button" class="btn-primary" id="btn-new-analyze">
+              🔍 Выполнить сверку
+            </button>
+            <button type="button" class="btn-sm" id="btn-new-back-upload">← Загрузить другие файлы</button>
+          </div>
+
+          <h4>Спецификация</h4>
+          <div class="table-wrap">
+            <table id="new-spec-table">
+              <thead>
+                <tr>
+                  <th style="width:40px">№</th>
+                  <th>Наименование</th>
+                  <th style="width:60px">Ед.</th>
+                  <th style="width:70px">Кол-во</th>
+                  <th style="width:110px">Цена</th>
+                  <th style="width:110px">Сумма</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody id="new-spec-body"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="btn-new-spec-add">+ Добавить позицию</button>
+            <button type="button" class="btn-sm" id="btn-new-spec-paste">📋 Вставить из Excel</button>
+          </div>
+
+          <div id="new-psc-sections"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-history-only" class="view">
+      <div class="card">
+        <h2>Проверка минимальных цен закупки</h2>
+        <p class="hint" style="margin-bottom:16px">Загрузите спецификацию, отредактируйте распознанные строки и запустите проверку по истории закупок.</p>
+
+        <!-- Шаг 1: Загрузка PDF -->
+        <div id="history-upload-area">
+          <div class="drop-zone" id="drop-zone-history">
+            <div class="drop-icon">📄</div>
+            <p>Перетащите сюда PDF спецификации</p>
+            <p class="hint">или нажмите для выбора</p>
+          </div>
+          <input type="file" id="file-input-history" accept=".pdf" hidden>
+          <div id="file-list-history"></div>
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btn-parse-history" disabled>
+              📖 Распознать спецификацию
+            </button>
+          </div>
+        </div>
+
+        <!-- Шаг 2: Редактирование строк -->
+        <div id="history-edit-area" style="display:none">
+          <h3>Распознанные позиции — проверьте и исправьте</h3>
+
+          <div class="sticky-actions">
+            <button type="button" class="btn-primary" id="btn-history-check">
+              🔍 Проверить мин. цены
+            </button>
+            <button type="button" class="btn-sm" id="btn-history-back-upload">← Загрузить другой файл</button>
+          </div>
+
+          <div class="table-wrap">
+            <table id="history-spec-table">
+              <thead>
+                <tr>
+                  <th style="width:40px">№</th>
+                  <th>Наименование</th>
+                  <th style="width:60px">Ед.</th>
+                  <th style="width:70px">Кол-во</th>
+                  <th style="width:110px">Цена</th>
+                  <th style="width:110px">Сумма</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody id="history-spec-body"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="btn-history-add-row">+ Добавить позицию</button>
+            <button type="button" class="btn-sm" id="btn-history-paste" title="Вставить таблицу из Excel/Word (Ctrl+V)">📋 Вставить из Excel</button>
+            <button type="button" class="btn-sm btn-danger" id="btn-history-clear">Очистить</button>
+            <div style="margin-left:auto;font-weight:600;font-size:15px" id="history-total-sum">Итого: 0,00 ₽</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ УМНЫЙ ПАРСЕР PDF (opendataloader) ═══════ -->
+    <section id="view-advanced-parse" class="view">
+      <div class="card">
+        <h2>Умный парсер PDF</h2>
+        <p class="hint" style="margin-bottom:16px">
+          Альтернативный движок разбора PDF — лучше распознаёт таблицы, многоуровневые заголовки и сложную вёрстку.
+          Для сканированных PDF требуется <a href="https://github.com/opendataloader-project/opendataloader-pdf" target="_blank">гибридный режим</a>.
+        </p>
+
+        <!-- Шаг 1: Загрузка -->
+        <div id="advanced-upload-area">
+          <div class="drop-zone" id="drop-zone-advanced">
+            <div class="drop-icon">🧠</div>
+            <p>Перетащите сюда PDF спецификации</p>
+            <p class="hint">или нажмите для выбора</p>
+          </div>
+          <input type="file" id="file-input-advanced" accept=".pdf" hidden>
+          <div id="file-list-advanced"></div>
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btn-parse-advanced" disabled>
+              🧠 Распознать умным парсером
+            </button>
+          </div>
+        </div>
+
+        <!-- Шаг 2: Редактирование -->
+        <div id="advanced-edit-area" style="display:none">
+          <h3>Распознанные позиции — проверьте и исправьте</h3>
+
+          <div class="sticky-actions">
+            <button type="button" class="btn-primary" id="btn-advanced-check">
+              🔍 Проверить мин. цены
+            </button>
+            <button type="button" class="btn-sm" id="btn-advanced-back-upload">← Загрузить другой файл</button>
+          </div>
+
+          <div class="table-wrap">
+            <table id="advanced-spec-table">
+              <thead>
+                <tr>
+                  <th style="width:40px">№</th>
+                  <th>Наименование</th>
+                  <th style="width:60px">Ед.</th>
+                  <th style="width:70px">Кол-во</th>
+                  <th style="width:110px">Цена</th>
+                  <th style="width:110px">Сумма</th>
+                  <th style="width:40px"></th>
+                </tr>
+              </thead>
+              <tbody id="advanced-spec-body"></tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn-sm" id="btn-advanced-add-row">+ Добавить позицию</button>
+            <button type="button" class="btn-sm" id="btn-advanced-paste" title="Вставить таблицу из Excel/Word (Ctrl+V)">📋 Вставить из Excel</button>
+            <button type="button" class="btn-sm btn-danger" id="btn-advanced-clear">Очистить</button>
+            <div style="margin-left:auto;font-weight:600;font-size:15px" id="advanced-total-sum">Итого: 0,00 ₽</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-manual" class="view">
+      <div class="card">
+        <h2>Ручная сверка со всеми ПСЦ</h2>
+        <p class="hint" style="margin-bottom:16px">Загрузите ПСЦ в каталог (сохранится в базу), затем введите позиции спецификации и выполните сверку сразу со всеми сохранёнными ПСЦ.</p>
+
+        <div class="sticky-actions">
+          <button type="button" class="btn-primary" id="btn-manual-analyze">
+            🔍 Сверка со всеми ПСЦ из каталога
+          </button>
+        </div>
+
+        <!-- Блок: загрузка ПСЦ в каталог -->
+        <h3 style="margin-top:0">Каталог ПСЦ</h3>
+        <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px">
+            <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Сохранённые ПСЦ</label>
+            <select id="psc-catalog-select" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px">
+              <option value="">— выбрать из каталога —</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:6px;align-items:flex-end;padding-top:16px">
+            <button type="button" class="btn-sm btn-danger" id="btn-delete-psc" style="display:none">Удалить</button>
+          </div>
+        </div>
+
+        <div class="drop-zone" id="drop-zone-psc-catalog" style="padding:20px;margin-bottom:12px">
+          <div class="drop-icon">📄</div>
+          <p>Перетащите сюда PDF с ПСЦ для сохранения в каталог</p>
+          <p class="hint">или нажмите для выбора</p>
+        </div>
+        <input type="file" id="psc-file-input" accept=".pdf" hidden>
+        <div id="psc-file-list" style="margin-bottom:12px"></div>
+
+        <div class="field" style="display:flex;gap:8px;align-items:flex-end;max-width:500px">
+          <div style="flex:1">
+            <label>Название ПСЦ</label>
+            <input type="text" id="manual-psc-name" placeholder="Например: Уфагидромаш 2026" style="width:100%">
+          </div>
+          <button type="button" class="btn-sm" id="btn-save-psc">💾 Сохранить в каталог</button>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--border);margin:24px 0">
+
+        <!-- Блок: спецификация -->
+        <h3>Спецификация</h3>
+        <div class="table-wrap">
+          <table id="manual-spec-table">
+            <thead>
+              <tr>
+                <th style="width:40px">№</th>
+                <th>Наименование</th>
+                <th style="width:60px">Ед.</th>
+                <th style="width:70px">Кол-во</th>
+                <th style="width:110px">Цена</th>
+                <th style="width:110px">Сумма</th>
+                <th style="width:40px"></th>
+              </tr>
+            </thead>
+            <tbody id="manual-spec-body"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button type="button" class="btn-sm" id="btn-add-spec-row">+ Добавить позицию</button>
+          <button type="button" class="btn-sm" id="btn-spec-paste">📋 Вставить из Excel</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-result" class="view">
+      <div class="card">
+        <div class="result-header">
+          <h2 id="r-title">Результат</h2>
+          <div class="result-actions">
+            <button id="btn-export" class="btn-primary">⬇ Скачать Excel</button>
+            <button id="btn-back" class="btn-sm">← назад</button>
+          </div>
+        </div>
+        <div id="r-stats" class="stats"></div>
+        <div class="table-wrap">
+          <table id="r-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-history" class="view">
+      <div class="card">
+        <h2>История сверок</h2>
+        <div id="history-list"></div>
+      </div>
+    </section>
+
+    <section id="view-loading" class="view">
+      <div class="card loading">
+        <div class="spinner"></div>
+        <p id="loading-msg">Обработка файлов…</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Редактирование позиции <span id="edit-pos"></span></h3>
+      <div class="field">
+        <label>Наименование</label>
+        <input type="text" id="edit-name" readonly>
+      </div>
+      <div class="field">
+        <label>Статус</label>
+        <select id="edit-status">
+          <option>Без расхождений</option>
+          <option>Без расхождений, но нужна проверка вручную</option>
+          <option>Расхождение цены</option>
+          <option>Расхождение по некоторым ПСЦ</option>
+          <option>Нужна ручная проверка</option>
+          <option>Нет в ПСЦ</option>
+        </select>
+      </div>
+      <div id="edit-psc-fields"></div>
+      <div class="actions">
+        <button id="edit-save" class="btn-primary">Сохранить</button>
+        <button id="edit-cancel" class="btn-sm">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка: Добавить позицию в каталог ПСЦ -->
+  <div id="add-psc-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Добавить позицию в каталог ПСЦ</h3>
+      <p class="hint" id="add-psc-spec-name" style="margin-bottom:12px"></p>
+      <div class="field">
+        <label>Выберите ПСЦ из каталога</label>
+        <select id="add-psc-catalog-select">
+          <option value="">— создать новый —</option>
+        </select>
+      </div>
+      <div class="field" id="add-psc-new-name-field">
+        <label>Название нового ПСЦ</label>
+        <input type="text" id="add-psc-new-name" placeholder="Например: ПСЦ Глобальные ресурсы">
+      </div>
+      <div class="field">
+        <label>Наименование позиции</label>
+        <input type="text" id="add-psc-name">
+      </div>
+      <div class="field">
+        <label>Ед. измерения</label>
+        <input type="text" id="add-psc-unit" value="шт" style="width:80px">
+      </div>
+      <div class="field">
+        <label>Цена</label>
+        <input type="number" step="0.01" id="add-psc-price" placeholder="0.00">
+      </div>
+      <div class="actions">
+        <button id="add-psc-save" class="btn-primary">Сохранить в каталог</button>
+        <button id="add-psc-cancel" class="btn-sm">Отмена</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

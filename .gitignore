@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# User data
+user_data/
+
+# Build artifacts
+build/
+dist/
+*.spec
+
+# Debug files
+*.png
+debug_*.txt
+ocr_*.txt
+cv_*.txt
+cv_*.png
+preproc_*.png
+rendered_*.png
+top_half.png
+middle_section.png
+*_page_*.png
+
+# Archives
+*.zip
+
+# OCR processed PDFs
+*_ocr.pdf
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Example/test files
+Пример/
+jdk/
+opendataloader_normal_test/
+opendataloader_test/
+primey/
